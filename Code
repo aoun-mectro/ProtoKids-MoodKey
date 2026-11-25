@@ -1,0 +1,348 @@
+
+#include <Arduino.h>
+#include <Wire.h>
+#include <U8g2lib.h>
+
+// ---------------- DISPLAY ----------------
+#define SDA_PIN 21
+#define SCL_PIN 22
+
+U8G2_SH1106_128X64_NONAME_F_HW_I2C display(
+  U8G2_R0, U8X8_PIN_NONE
+);
+
+// ---------------- BUTTON ----------------
+#define BUTTON_PIN 32
+
+const unsigned long DEBOUNCE_MS = 30;
+const unsigned long CLICK_WINDOW_MS = 600;
+const unsigned long LONG_PRESS_MS = 1500;
+
+// ---------------- FACE TIMING ----------------
+const unsigned long REACTION_MS = 5000;
+const unsigned long BORED_AFTER_MS = 10000;
+const unsigned long BORED_DURATION_MS = 5000;
+const unsigned long STARTUP_MS = 5000;
+
+// ---------------- FACE TYPES ----------------
+enum Face {
+  IDLE,
+  HAPPY,
+  DIZZY,
+  ANGRY,
+  BORED
+};
+
+Face currentFace = IDLE;
+
+// ---------------- TIMERS ----------------
+unsigned long startupStart = 0;
+unsigned long faceUntil = 0;
+unsigned long nextBoredAt = 0;
+unsigned long boredUntil = 0;
+
+bool startupDone = false;
+
+// ---------------- BUTTON STATE ----------------
+bool lastRawState = HIGH;
+bool stableState = HIGH;
+
+unsigned long lastDebounceTime = 0;
+unsigned long pressStartTime = 0;
+unsigned long lastClickTime = 0;
+
+bool longPressTriggered = false;
+int clickCount = 0;
+
+// ---------------- FUNCTION DECLARATIONS ----------------
+void setFace(Face f);
+void drawStartup();
+void drawIdle();
+void drawHappy();
+void drawDizzy();
+void drawAngry();
+void drawBored();
+void readButton();
+void updateBoredom();
+void drawFace();
+
+// ---------------- SET FACE ----------------
+void setFace(Face f) {
+  currentFace = f;
+  faceUntil = millis() + REACTION_MS;
+
+  // Reset inactivity timer whenever button is used
+  nextBoredAt = millis() + BORED_AFTER_MS;
+}
+
+// ---------------- STARTUP SCREEN ----------------
+void drawStartup() {
+  unsigned long elapsed = millis() - startupStart;
+
+  display.clearBuffer();
+  display.setFont(u8g2_font_6x12_tf);
+
+  display.drawStr(30, 12, "PROJECT TEAM");
+  display.drawHLine(5, 17, 118);
+
+  if (elapsed >= 500) {
+    display.drawStr(5, 30, "Aoun.M");
+    display.drawStr(78, 30, "2600789");
+  }
+
+  if (elapsed >= 1300) {
+    display.drawStr(5, 43, "M.Faizan");
+    display.drawStr(78, 43, "2600771");
+  }
+
+  if (elapsed >= 2100) {
+    display.drawStr(5, 56, "Zirwa");
+    display.drawStr(78, 56, "2600774");
+  }
+
+  display.sendBuffer();
+}
+
+// ---------------- NORMAL FACE ----------------
+void drawIdle() {
+  display.clearBuffer();
+
+  // Eyes
+  display.drawRBox(25, 15, 22, 23, 7);
+  display.drawRBox(81, 15, 22, 23, 7);
+
+  // Mouth
+  display.drawHLine(48, 49, 32);
+
+  display.sendBuffer();
+}
+
+// ---------------- HAPPY FACE ----------------
+void drawHappy() {
+  display.clearBuffer();
+
+  // Closed happy eyes
+  display.drawLine(25, 28, 35, 18);
+  display.drawLine(35, 18, 45, 28);
+
+  display.drawLine(81, 28, 91, 18);
+  display.drawLine(91, 18, 101, 28);
+
+  // Smile
+  display.drawLine(42, 43, 50, 51);
+  display.drawLine(50, 51, 64, 55);
+  display.drawLine(64, 55, 78, 51);
+  display.drawLine(78, 51, 86, 43);
+
+  display.sendBuffer();
+}
+
+// ---------------- DIZZY FACE ----------------
+void drawDizzy() {
+  display.clearBuffer();
+
+  // Left X eye
+  display.drawLine(27, 17, 47, 37);
+  display.drawLine(47, 17, 27, 37);
+
+  // Right X eye
+  display.drawLine(81, 17, 101, 37);
+  display.drawLine(101, 17, 81, 37);
+
+  // Wavy mouth
+  display.drawLine(43, 51, 52, 45);
+  display.drawLine(52, 45, 62, 51);
+  display.drawLine(62, 51, 72, 45);
+  display.drawLine(72, 45, 85, 51);
+
+  display.sendBuffer();
+}
+
+// ---------------- ANGRY FACE ----------------
+void drawAngry() {
+  display.clearBuffer();
+
+  // Eyes
+  display.drawRBox(27, 25, 18, 17, 5);
+  display.drawRBox(83, 25, 18, 17, 5);
+
+  // Angry eyebrows
+  display.drawLine(23, 13, 48, 23);
+  display.drawLine(80, 23, 105, 13);
+
+  // Frown
+  display.drawLine(45, 54, 55, 46);
+  display.drawLine(55, 46, 73, 46);
+  display.drawLine(73, 46, 83, 54);
+
+  display.sendBuffer();
+}
+
+// ---------------- BORED FACE ----------------
+void drawBored() {
+  display.clearBuffer();
+
+  // Eyes
+  display.drawRBox(25, 18, 22, 23, 5);
+  display.drawRBox(81, 18, 22, 23, 5);
+
+  // Eyelids
+  display.setDrawColor(0);
+  display.drawBox(24, 18, 24, 12);
+  display.drawBox(80, 18, 24, 12);
+  display.setDrawColor(1);
+
+  // Straight mouth
+  display.drawHLine(49, 51, 30);
+
+  display.sendBuffer();
+}
+
+// ---------------- DRAW CURRENT FACE ----------------
+void drawFace() {
+  switch (currentFace) {
+    case IDLE:
+      drawIdle();
+      break;
+
+    case HAPPY:
+      drawHappy();
+      break;
+
+    case DIZZY:
+      drawDizzy();
+      break;
+
+    case ANGRY:
+      drawAngry();
+      break;
+
+    case BORED:
+      drawBored();
+      break;
+  }
+}
+
+// ---------------- BUTTON READING ----------------
+void readButton() {
+  unsigned long now = millis();
+  bool reading = digitalRead(BUTTON_PIN);
+
+  // Debouncing
+  if (reading != lastRawState) {
+    lastDebounceTime = now;
+    lastRawState = reading;
+  }
+
+  if (now - lastDebounceTime >= DEBOUNCE_MS) {
+    if (reading != stableState) {
+      stableState = reading;
+
+      // Button pressed
+      if (stableState == LOW) {
+        pressStartTime = now;
+        longPressTriggered = false;
+
+        // Button activity resets boredom timer
+        nextBoredAt = now + BORED_AFTER_MS;
+      }
+
+      // Button released
+      else {
+        if (!longPressTriggered) {
+          clickCount++;
+          lastClickTime = now;
+        }
+      }
+    }
+  }
+
+  // Long press detection
+  if (stableState == LOW && !longPressTriggered) {
+    if (now - pressStartTime >= LONG_PRESS_MS) {
+      longPressTriggered = true;
+      clickCount = 0;
+      setFace(HAPPY);
+    }
+  }
+
+  // Process single, double, or triple clicks
+  if (clickCount > 0 &&
+      now - lastClickTime >= CLICK_WINDOW_MS) {
+
+    if (clickCount == 1) {
+      setFace(HAPPY);
+    }
+
+    else if (clickCount == 2) {
+      setFace(DIZZY);
+    }
+
+    else if (clickCount >= 3) {
+      setFace(ANGRY);
+    }
+
+    clickCount = 0;
+  }
+}
+
+// ---------------- BOREDOM SYSTEM ----------------
+void updateBoredom() {
+  unsigned long now = millis();
+
+  // Finish an expression
+  if (currentFace != IDLE &&
+      currentFace != BORED &&
+      now >= faceUntil) {
+
+    currentFace = IDLE;
+  }
+
+  // Finish bored expression
+  if (currentFace == BORED && now >= boredUntil) {
+    currentFace = IDLE;
+    nextBoredAt = now + BORED_AFTER_MS;
+  }
+
+  // Start bored expression
+  if (currentFace == IDLE && now >= nextBoredAt) {
+    currentFace = BORED;
+    boredUntil = now + BORED_DURATION_MS;
+  }
+}
+
+// ---------------- SETUP ----------------
+void setup() {
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+
+  Wire.begin(SDA_PIN, SCL_PIN);
+
+  display.begin();
+
+  startupStart = millis();
+  nextBoredAt = startupStart + STARTUP_MS + BORED_AFTER_MS;
+}
+
+// ---------------- MAIN LOOP ----------------
+void loop() {
+  // Startup animation
+  if (!startupDone) {
+    drawStartup();
+
+    if (millis() - startupStart >= STARTUP_MS) {
+      startupDone = true;
+      currentFace = IDLE;
+      nextBoredAt = millis() + BORED_AFTER_MS;
+    }
+
+    delay(30);
+    return;
+  }
+
+  readButton();
+  updateBoredom();
+  drawFace();
+
+  delay(20);
+}
+
