@@ -268,7 +268,7 @@ Department of Mechatronics Engineering · ICT Theme Project 2026 · ICT in Educa
 
 ## Acknowledgements
 
-Built with the Adafruit SSD1306 and Adafruit GFX libraries and the ESP32 Arduino core.
+Built with the U8g libraries and the ESP32 Arduino core.
 
 ## Team
 
