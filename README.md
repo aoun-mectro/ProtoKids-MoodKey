@@ -9,7 +9,7 @@ https://aoun-mectro.github.io/MoodKey/
 
 **Your little interactive buddy.** Moodkey is a pocket-sized robotic keychain with a face. A tiny OLED screen shows expressions (bored, happy, dizzy, angry) and the keychain reacts to how you treat it. It is open source, built on an ESP32, and designed so that anyone can open it up, read the code, and change how it looks and behaves.
 
-> ICT Theme Project 2026 · ICT in Education & IoT · Department of Mechatronics Engineering
+ ICT Theme Project 2026 · ICT in Education & IoT · Department of Mechatronics Engineering
 
 ---
 
