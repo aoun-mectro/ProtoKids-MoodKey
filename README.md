@@ -15,7 +15,7 @@ https://aoun-mectro.github.io/MoodKey/
 
 ## Table of contents
 
-1. [Why Moodkey exists]
+1. [Why Moodkey exists](#why-moodkey-exists)
 2. [How it behaves](#how-it-behaves)
 3. [Roadmap](#roadmap)
 4. [Hardware](#hardware)
